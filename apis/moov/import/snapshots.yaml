@@ -1,0 +1,19 @@
+# Real Moov API versions the benchmark steps through. Each step is one version of Moov's published
+# OpenAPI spec (https://spec.speakeasy.com/moov/moov/api-v<moov_version>). Moov republishes those
+# files in place, so the exact files used are committed here (snapshots/<file>, gzipped) and pinned by
+# the sha256 of the uncompressed file; `import_moov.py` normalizes them into generator inputs and writes
+# spec/openapi.yaml (M0) plus one set of labelled overlays per step.
+#
+# moov_sdk: the versions of Moov's own .NET SDK (Moov.Sdk, Speakeasy-generated) built for that API
+# version (for reference). 26.10 is prerelease only; 2027.01 is a preview with no SDK yet.
+source: https://spec.speakeasy.com/moov/moov/api-v{moov_version}
+steps:
+  - {id: m0, moov_version: "2024.01", file: moov-v2024.01.yaml, sha256: 3771b6455cadccb086f02b9512ff7d77b31a76bdcc8edeab4265eff3270b3a21, moov_sdk: "24.1-24.3"}
+  - {id: m1, moov_version: "2025.01", file: moov-v2025.01.yaml, sha256: 4f7f73e466fce98754d954e55d6fff752fe16d342b972a1c531bc5073040d2f1, moov_sdk: "25.1-25.3"}
+  - {id: m2, moov_version: "2025.04", file: moov-v2025.04.yaml, sha256: 03d204d55424c55190fb282bbc0384508a55b19fa054d9f46fb1d6aaf8ced79e, moov_sdk: "25.4-25.6"}
+  - {id: m3, moov_version: "2025.07", file: moov-v2025.07.yaml, sha256: d927f0b0fcc397fb3650a1a029ad772dda905e2815a2c51b2f7996e50777868c, moov_sdk: "25.7-25.9"}
+  - {id: m4, moov_version: "2026.01", file: moov-v2026.01.yaml, sha256: 9463ac516f87e3cf2f415d1da79f0c3836ae992627731f18c40d3903e5f8e578, moov_sdk: "26.1-26.3"}
+  - {id: m5, moov_version: "2026.04", file: moov-v2026.04.yaml, sha256: ed9900057d113bac50fcbbb77716f8f8cee78edd27e9ce9cb0b6a17423f7562a, moov_sdk: "26.4-26.5"}
+  - {id: m6, moov_version: "2026.07", file: moov-v2026.07.yaml, sha256: 5cc3cc15e5e8bfbc7dc4c4d7dfaa803a1f5330ca4586ed0b5d71f0e74db7ab46, moov_sdk: "26.7-26.8"}
+  - {id: m7, moov_version: "2026.10", file: moov-v2026.10.yaml, sha256: 7e0a7327064e24f0679862cd6f400bbd98abe7c22f4170bf358f16532b225ea1, moov_sdk: "26.10.0-dev, prerelease only"}
+  - {id: m8, moov_version: "2027.01", file: moov-v2027.01.yaml, sha256: db8bf50eb5b0960a636312f66acfe9dd7a226d920f23cc7ffedd051057e77792, moov_sdk: "none yet; v2027.01 is a preview"}

@@ -79,6 +79,42 @@ def test_a_dropped_required_list_goes_as_a_whole(breaking_of):
     assert equivalent(out, new)
 
 
+def test_a_new_alternative_security_scheme_is_add_auth_scheme(breaking_of):
+    old = copy.deepcopy(MINI_SPEC)
+    old["components"]["securitySchemes"] = {"BasicAuth": {"type": "http", "scheme": "basic"}}
+    old["security"] = [{"BasicAuth": []}]
+    new = copy.deepcopy(old)
+    new["components"]["securitySchemes"]["OAuth2Auth"] = {
+        "type": "oauth2", "flows": {"clientCredentials": {"tokenUrl": "/oauth2/token", "scopes": {}}}}
+    new["paths"]["/things/{id}"]["get"]["security"] = [{"BasicAuth": []}, {"OAuth2Auth": []}]
+    (oid, doc), = overlays_for_step(diff_documents(old, new), "s1", "x", breaking_of, previous=[])
+    assert oid == "s1-add-auth-scheme"
+    assert doc["x-change"]["breaking"] is False
+    assert sorted(doc["x-change"]["targets"]) == ["operation:GET /things/{id}", "securityScheme:OAuth2Auth"]
+    assert equivalent(apply_overlays(old, [(oid, doc)]), new)
+    # taking it away again is a breaking auth change
+    (oid, doc), = overlays_for_step(diff_documents(new, old), "s2", "x", breaking_of, previous=[])
+    assert oid == "s2-auth-scheme-change"
+    assert equivalent(apply_overlays(new, [(oid, doc)]), old)
+    # replacing what an operation accepts is too
+    swapped = copy.deepcopy(new)
+    swapped["paths"]["/things/{id}"]["get"]["security"] = [{"OAuth2Auth": []}]
+    types = {d["x-change"]["type"] for _, d in overlays_for_step(diff_documents(old, swapped), "s1", "x", breaking_of, previous=[])}
+    assert types == {"add-auth-scheme", "auth-scheme-change"}
+
+
+def test_a_new_request_body_is_a_new_parameter(breaking_of):
+    new = copy.deepcopy(MINI_SPEC)
+    new["paths"]["/things/{id}"]["get"]["requestBody"] = {
+        "required": True, "content": {"application/json": {"schema": {"type": "object"}}}}
+    (oid, doc), = overlays_for_step(diff_documents(MINI_SPEC, new), "s1", "x", breaking_of, previous=[])
+    assert oid == "s1-add-required-parameter"
+    assert equivalent(apply_overlays(MINI_SPEC, [(oid, doc)]), new)
+    (oid, doc), = overlays_for_step(diff_documents(new, MINI_SPEC), "s2", "x", breaking_of, previous=[])
+    assert oid == "s2-remove-parameter"
+    assert equivalent(apply_overlays(new, [(oid, doc)]), MINI_SPEC)
+
+
 def test_an_unlabelled_kind_of_change_is_an_error():
     new = copy.deepcopy(MINI_SPEC)
     new["servers"] = [{"url": "https://example.com"}]
