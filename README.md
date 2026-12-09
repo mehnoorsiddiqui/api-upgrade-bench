@@ -23,7 +23,7 @@ apis/<api>/
   overlays/<change-id>.yaml      OpenAPI Overlay 1.0 + x-change {type, breaking, targets, requires?}
   releases.yaml                  version -> [overlay ids]   (edited by hand, or written by an importer)
   releases.lock.yaml             what was published         (written by CI only)
-  import/                        optional: the importer of a real API's release history (apis/square)
+  import/                        optional: the importer of a real API's release history (apis/square, apis/moov)
 tools/bench/                     the `bench` CLI (Python 3.11, uv)
   snapshot_overlays.py           spec diff -> labelled overlays, for imported histories
 tests/                           pytest
@@ -32,7 +32,8 @@ tests/                           pytest
 
 APIs today: `petstore` (the Swagger Petstore 3.0 build used so far, renamed `ApimaticBench.Petstore`),
 with one example overlay per change type, and `square`, Square's real release history from 2024-04-17
-to 2026-09-16, imported as described in [Imported histories](#imported-histories-square).
+to 2026-09-16, imported as described in [Imported histories](#imported-histories-square), and `moov`,
+Moov's API versions v2024.01 to v2027.01, imported the same way ([Moov](#imported-histories-moov)).
 
 ## Using it
 
@@ -146,6 +147,48 @@ come first) — `remove-model` requires the rest of its step (schemas go last). 
 `bench diffcheck-overlays` apply an overlay after what it requires (transitively) instead of to the bare
 base, and a release must list an overlay's requirements before it. Change types oasdiff cannot see
 (documentation, release status, an unreferenced new schema) have `required: []` in the catalog.
+
+## Imported histories (Moov)
+
+`apis/moov` is built the same way by `apis/moov/import/import_moov.py`, from nine versions of Moov's
+published spec (`https://spec.speakeasy.com/moov/moov/api-v<version>`). Moov republishes those files in
+place, so the exact files used are committed in `import/snapshots/` (gzipped) and pinned by sha256 in
+`import/snapshots.yaml`.
+
+| Version | Step | Moov API | Moov's own .NET SDK (`Moov.Sdk`, Speakeasy) |
+| --- | --- | --- | --- |
+| 1.0.0 (base) | M0 | v2024.01 | 24.1-24.3 |
+| 1.1.0 | M1 | v2025.01 (spec identical but for the version) | 25.1-25.3 |
+| 2.0.0 | M2 | v2025.04 | 25.4-25.6 |
+| 3.0.0 | M3 | v2025.07 | 25.7-25.9 |
+| 4.0.0 | M4 | v2026.01 | 26.1-26.3 |
+| 5.0.0 | M5 | v2026.04 | 26.4-26.5 |
+| 6.0.0 | M6 | v2026.07 | 26.7-26.8 |
+| 7.0.0 | M7 | v2026.10 | 26.10.0-dev (prerelease only) |
+| 8.0.0 | M8 | v2027.01 (preview) | none yet |
+
+```sh
+uv run python apis/moov/import/import_moov.py                 # normalize, write, verify
+uv run python apis/moov/import/import_moov.py --verify        # check the committed files only
+uv run python apis/moov/import/import_moov.py --from DIR      # re-store snapshots from downloaded moov-v<version>.yaml files
+```
+
+Normalization (`import/normalize.py`, the same for every step):
+
+- **API version header.** Moov picks the API version from `X-Moov-Version`. Its spec declares that as an
+  optional one-value enum parameter on every operation (Moov's own SDK ignores it and sends the version
+  itself); a Codegen v4 SDK would leave it unset, and Moov answers a request without it as v2024.01.
+  The enum is dropped and the step's version becomes the parameter's `default`, which Codegen v4 puts
+  in the request object (`XMoovVersion = "v2026.10.00"`): each SDK version asks for the API version it
+  was built from, and a caller can still override it. So every step also carries a `change-constraint`
+  (the default) and a `docs-and-metadata` change (description, example) on every operation.
+  (`x-additional-headers`, as used for `Square-Version`, is ignored by Codegen v4.)
+- **Shared parameters** (`components.parameters`) are inlined into the operations that use them.
+
+Every step but M1 has a breaking change type, so the major goes up at each of them. Most are real
+breaks (removed and retyped properties in M6 and M7, `Amount` -> `AmountDecimal` in M7); in M2, M4, M5
+and M8 the only one is `change-property-type` from Moov's `PaymentMethod` / `TransferPaymentMethod`
+unions gaining members (new payment-method kinds), which changes the generated union type.
 
 ## One-time setup
 

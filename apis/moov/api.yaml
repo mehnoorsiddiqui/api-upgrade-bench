@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../schemas/api.schema.json
+name: moov
+# Moov's real API history, M0 (v2024.01) to M8 (v2027.01, a preview): spec/openapi.yaml is M0 and each
+# release adds one more step's labelled overlays. Imported by import/import_moov.py from the
+# snapshots listed in import/snapshots.yaml.
+#
+# profile_id stays null until the publishing profile exists (README, One-time setup): until then
+# the API is validated but never released.
+profile_id: null
+nuget_package_id: ApimaticBench.Moov
+sdk_repo: mehnoorsiddiqui/bench-moov-sdk-csharp
+plugin_repo: mehnoorsiddiqui/bench-moov-context-plugin
+plugin_id: bench-moov
+plugin_name: Bench Moov
+# Moov's spec fails `apimatic api validate` on style rules only (operations without a summary, schemas
+# without examples or descriptions), which the generator handles: only blocking problems fail a check.
+validate_fails_on: blocking

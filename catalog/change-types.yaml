@@ -51,8 +51,9 @@ change_types:
     description: An operation gains a new required parameter the caller must now supply.
     oasdiff:
       required:
-        - [new-required-request-parameter, new-required-request-default-parameter-to-existing-path]
-      allowed: []
+        - [new-required-request-parameter, new-required-request-default-parameter-to-existing-path, request-body-added-required]
+      allowed:
+        - request-body-added-required
 
   - id: rename-model-property
     category: model
@@ -76,8 +77,14 @@ change_types:
     breaking: true
     description: A schema property keeps its name but changes type (e.g. int64 -> string).
     oasdiff:
+      # A union (oneOf / anyOf / allOf) gaining or losing members changes the SDK type as well:
+      # oasdiff reports it with its own ids rather than as a type change.
       required:
-        - [request-property-type-changed, response-property-type-changed]
+        - [request-property-type-changed, response-property-type-changed, request-body-type-changed, response-body-type-changed,
+           request-body-one-of-added, response-body-one-of-added, request-property-one-of-added, response-property-one-of-added,
+           request-body-one-of-removed, response-body-one-of-removed, request-property-one-of-removed, response-property-one-of-removed,
+           request-body-any-of-added, response-body-any-of-added, request-property-any-of-added, response-property-any-of-added,
+           request-body-all-of-added, response-body-all-of-added, request-property-all-of-added, response-property-all-of-added]
       allowed:
         - request-property-type-changed
         - response-property-type-changed
@@ -86,6 +93,34 @@ change_types:
         - request-property-type-generalized
         - response-property-type-generalized
         - response-property-type-specialized
+        - request-body-type-changed
+        - response-body-type-changed
+        - request-body-one-of-added
+        - request-body-one-of-removed
+        - request-body-any-of-added
+        - request-body-any-of-removed
+        - request-body-all-of-added
+        - request-body-all-of-removed
+        - request-property-one-of-added
+        - request-property-one-of-removed
+        - request-property-any-of-added
+        - request-property-any-of-removed
+        - request-property-all-of-added
+        - request-property-all-of-removed
+        - response-body-one-of-added
+        - response-body-one-of-removed
+        - response-body-any-of-added
+        - response-body-any-of-removed
+        - response-body-all-of-added
+        - response-body-all-of-removed
+        - response-property-one-of-added
+        - response-property-one-of-removed
+        - response-property-any-of-added
+        - response-property-any-of-removed
+        - response-property-all-of-added
+        - response-property-all-of-removed
+        # a type change of a whole body or object also shows up as its properties going
+        - response-required-property-removed
 
   - id: auth-scheme-change
     category: auth
@@ -106,6 +141,19 @@ change_types:
 
   # ---- Types for version histories imported from a real API (apis/square). Labels come from
   # ---- tools/bench/snapshot_overlays.py; the allowed ids are oasdiff 1.35.0's own.
+  - id: add-auth-scheme
+    category: auth
+    breaking: false
+    description: >-
+      A security scheme is added, and operations accept it as an alternative to what they already
+      accept (e.g. OAuth2 client credentials beside HTTP Basic). Existing credentials keep working.
+    oasdiff:
+      required:
+        - [api-security-component-added, api-security-added]
+      allowed:
+        - api-security-component-added
+        - api-security-added
+
   - id: add-endpoint
     category: operation
     breaking: false
@@ -152,10 +200,11 @@ change_types:
     description: "An operation gains a new optional parameter."
     oasdiff:
       required:
-        - [new-optional-request-default-parameter-to-existing-path, new-optional-request-parameter]
+        - [new-optional-request-default-parameter-to-existing-path, new-optional-request-parameter, request-body-added-optional]
       allowed:
         - new-optional-request-default-parameter-to-existing-path
         - new-optional-request-parameter
+        - request-body-added-optional
 
   - id: remove-parameter
     category: parameter
@@ -163,8 +212,9 @@ change_types:
     description: "An operation loses a parameter."
     oasdiff:
       required:
-        - [request-parameter-removed, request-parameter-removed-before-sunset, request-parameter-removed-with-deprecation]
+        - [request-parameter-removed, request-parameter-removed-before-sunset, request-parameter-removed-with-deprecation, request-body-removed]
       allowed:
+        - request-body-removed
         - request-parameter-removed
         - request-parameter-removed-before-sunset
         - request-parameter-removed-with-deprecation
@@ -271,6 +321,34 @@ change_types:
     oasdiff:
       required: []
       allowed:
+        - request-body-one-of-added
+        - request-body-one-of-removed
+        - request-body-any-of-added
+        - request-body-any-of-removed
+        - request-body-all-of-added
+        - request-body-all-of-removed
+        - request-property-one-of-added
+        - request-property-one-of-removed
+        - request-property-any-of-added
+        - request-property-any-of-removed
+        - request-property-all-of-added
+        - request-property-all-of-removed
+        - response-body-one-of-added
+        - response-body-one-of-removed
+        - response-body-any-of-added
+        - response-body-any-of-removed
+        - response-body-all-of-added
+        - response-body-all-of-removed
+        - response-property-one-of-added
+        - response-property-one-of-removed
+        - response-property-any-of-added
+        - response-property-any-of-removed
+        - response-property-all-of-added
+        - response-property-all-of-removed
+        - request-body-type-changed
+        - response-body-type-changed
+        - request-body-wrapped-in-one-of
+        - response-body-wrapped-in-one-of
         - new-optional-request-property
         - new-required-request-property
         - new-required-request-property-with-default
@@ -896,10 +974,34 @@ change_types:
   - id: docs-and-metadata
     category: metadata
     breaking: false
-    description: "Descriptions, summaries, examples, tags and other x- extensions change. oasdiff does not see it."
+    description: "Descriptions, summaries, examples, tags, discriminators and other x- extensions change. oasdiff does not see it, except a discriminator's mapping."
     oasdiff:
       required: []
       allowed:
         - api-tag-added
         - api-tag-removed
+        - request-body-discriminator-added
+        - request-body-discriminator-removed
+        - request-body-discriminator-mapping-added
+        - request-body-discriminator-mapping-changed
+        - request-body-discriminator-mapping-deleted
+        - request-body-discriminator-property-name-changed
+        - request-property-discriminator-added
+        - request-property-discriminator-removed
+        - request-property-discriminator-mapping-added
+        - request-property-discriminator-mapping-changed
+        - request-property-discriminator-mapping-deleted
+        - request-property-discriminator-property-name-changed
+        - response-body-discriminator-added
+        - response-body-discriminator-removed
+        - response-body-discriminator-mapping-added
+        - response-body-discriminator-mapping-changed
+        - response-body-discriminator-mapping-deleted
+        - response-body-discriminator-property-name-changed
+        - response-property-discriminator-added
+        - response-property-discriminator-removed
+        - response-property-discriminator-mapping-added
+        - response-property-discriminator-mapping-changed
+        - response-property-discriminator-mapping-deleted
+        - response-property-discriminator-property-name-changed
 

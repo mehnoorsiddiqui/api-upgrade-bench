@@ -14,8 +14,11 @@ Labelling rules, by where the difference is:
 
 * paths / operations: new or removed path or method -> add-endpoint / remove-endpoint;
   `deprecated` / `x-deprecation` -> deprecate-endpoint; operationId -> rename-operation;
-  security -> auth-scheme-change; parameters matched by (name, in): new -> add-optional-parameter /
-  add-required-parameter, removed -> remove-parameter, `required` flipped -> parameter-became-required
+  security -> add-auth-scheme when the operation only gains alternatives (what it accepted, it still
+  accepts), else auth-scheme-change; a new security scheme -> add-auth-scheme, a removed one ->
+  auth-scheme-change; parameters matched by (name, in): new -> add-optional-parameter /
+  add-required-parameter, removed -> remove-parameter (a request body added or removed: the same, as the
+  SDK method gains or loses its `body` argument), `required` flipped -> parameter-became-required
   / parameter-became-optional, schema -> as for schemas below.
 * components.schemas: new / removed schema -> add-model / remove-model.
 * inside any schema: a different `$ref` or `type` (a "shape" change) -> became-enum when the new
@@ -275,6 +278,18 @@ METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 class Ctx:
     old_schemas: dict
     new_schemas: dict
+    old_security: list = field(default_factory=list)  # the document-level `security`
+    new_security: list = field(default_factory=list)
+
+
+def _adds_auth_alternatives(old, new, ctx: Ctx) -> bool:
+    """True when an operation's security requirements (its own, else the document's) only gain
+    alternatives: everything that was accepted still is, and something more is too."""
+    before = old if old is not _MISSING else ctx.old_security
+    after = new if new is not _MISSING else ctx.new_security
+    key = lambda req: repr(sorted((k, sorted(v)) for k, v in req.items()))  # noqa: E731
+    was, now = {key(r) for r in before}, {key(r) for r in after}
+    return bool(was) and was < now  # no security at all before: auth is now required, not an alternative
 
 
 def _op_label(p: str, m: str) -> str:
@@ -291,8 +306,13 @@ def diff_operation(out: StepDiff, path: Path, old: dict, new: dict, p: str, m: s
         if key == "parameters":
             _diff_parameters(out, path, o if o is not _MISSING else [], n if n is not _MISSING else [], old, label, ctx)
         elif key == "requestBody":
-            if o is _MISSING or n is _MISSING:
-                raise SnapshotDiffError(f"{label}: request body added or removed")
+            if n is _MISSING:
+                out.add("remove-parameter", f"operation:{label} body", _remove(path, key))
+                continue
+            if o is _MISSING:
+                type_ = "add-required-parameter" if n.get("required") else "add-optional-parameter"
+                out.add(type_, f"operation:{label} body", *_set(path, key, old, n))
+                continue
             _diff_media_holder(out, path + ("requestBody",), o, n, f"{label} body", ctx)
         elif key == "responses":
             for code in list(o) + [c for c in n if c not in o]:
@@ -302,7 +322,8 @@ def diff_operation(out: StepDiff, path: Path, old: dict, new: dict, p: str, m: s
                     raise SnapshotDiffError(f"{label}: response {code} added or removed")
                 _diff_media_holder(out, path + ("responses", code), o[code], n[code], f"{label} {code}", ctx)
         elif key == "security":
-            out.add("auth-scheme-change", f"operation:{label}", *(_set(path, key, old, n) if n is not _MISSING else [_remove(path, key)]))
+            type_ = "add-auth-scheme" if _adds_auth_alternatives(o, n, ctx) else "auth-scheme-change"
+            out.add(type_, f"operation:{label}", *(_set(path, key, old, n) if n is not _MISSING else [_remove(path, key)]))
         elif key == "operationId":
             out.add("rename-operation", f"operation:{label}", *_set(path, key, old, n))
         elif key in ("deprecated", "x-deprecation"):
@@ -386,7 +407,8 @@ def _diff_parameters(out: StepDiff, path: Path, old: list, new: list, old_op: di
 def diff_documents(old: dict, new: dict) -> StepDiff:
     """All atomic edits that turn `old` into `new` (info.version and servers are left alone)."""
     out = StepDiff()
-    ctx = Ctx(old.get("components", {}).get("schemas", {}), new.get("components", {}).get("schemas", {}))
+    ctx = Ctx(old.get("components", {}).get("schemas", {}), new.get("components", {}).get("schemas", {}),
+              old.get("security", []), new.get("security", []))
 
     for key in list(old) + [k for k in new if k not in old]:
         o, n = old.get(key, _MISSING), new.get(key, _MISSING)
@@ -458,8 +480,13 @@ def _diff_components(out: StepDiff, old: dict, new: dict, ctx: Ctx) -> None:
                 so, sn = o.get(name, _MISSING), n.get(name, _MISSING)
                 if so == sn:
                     continue
-                if so is _MISSING or sn is _MISSING:
-                    raise SnapshotDiffError(f"security scheme {name} added or removed")
+                if sn is _MISSING:
+                    out.add("auth-scheme-change", f"securityScheme:{name}", _remove(root, name))
+                    continue
+                if so is _MISSING:
+                    out.add("add-auth-scheme", f"securityScheme:{name}",
+                            {"target": jsonpath(root), "update": {name: copy.deepcopy(sn)}})
+                    continue
                 for sk in list(so) + [x for x in sn if x not in so]:
                     if so.get(sk) == sn.get(sk):
                         continue
