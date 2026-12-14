@@ -1,0 +1,28 @@
+{
+  "$schema": "https://cdn.jsdelivr.net/npm/@apimatic/cli@2/apimatic.schema.json",
+  "schemaVersion": 1,
+  "plugin": {
+    "license": "MIT",
+    "author": {
+      "name": "mehnoorsiddiqui"
+    },
+    "homepage": "https://gh.ali360.cloudns.ch/mehnoorsiddiqui/bench-checkout-context-plugin",
+    "repository": "https://gh.ali360.cloudns.ch/mehnoorsiddiqui/bench-checkout-context-plugin"
+  },
+  "portal": {
+    "site": {
+      "name": "Checkout.com",
+      "description": "Checkout.com's API from its latest published spec (benchmark build of the APIMatic-generated .NET SDK, not Checkout.com's official SDK)."
+    },
+    "brand": {
+      "colors": {},
+      "colorMode": "both"
+    },
+    "navigation": {
+      "links": []
+    },
+    "ai": {
+      "pageActions": true
+    }
+  }
+}
