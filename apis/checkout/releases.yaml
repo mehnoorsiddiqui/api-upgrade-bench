@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../schemas/releases.schema.json
+# Base only: Checkout.com publishes no spec versions, and the experiment needs only the latest one (1.0.0).
+base: 1.0.0
+releases: []

@@ -23,7 +23,7 @@ apis/<api>/
   overlays/<change-id>.yaml      OpenAPI Overlay 1.0 + x-change {type, breaking, targets, requires?}
   releases.yaml                  version -> [overlay ids]   (edited by hand, or written by an importer)
   releases.lock.yaml             what was published         (written by CI only)
-  import/                        optional: the importer of a real API's release history (apis/square)
+  import/                        optional: the importer of a real API's spec or release history (apis/square, apis/checkout)
 tools/bench/                     the `bench` CLI (Python 3.11, uv)
   snapshot_overlays.py           spec diff -> labelled overlays, for imported histories
 tests/                           pytest
@@ -32,7 +32,8 @@ tests/                           pytest
 
 APIs today: `petstore` (the Swagger Petstore 3.0 build used so far, renamed `ApimaticBench.Petstore`),
 with one example overlay per change type, and `square`, Square's real release history from 2024-04-17
-to 2026-09-16, imported as described in [Imported histories](#imported-histories-square).
+to 2026-09-16, imported as described in [Imported histories](#imported-histories-square), and `checkout`,
+Checkout.com's latest published spec, base only ([Checkout.com](#imported-spec-checkoutcom)).
 
 ## Using it
 
@@ -146,6 +147,33 @@ come first) — `remove-model` requires the rest of its step (schemas go last). 
 `bench diffcheck-overlays` apply an overlay after what it requires (transitively) instead of to the bare
 base, and a release must list an overlay's requirements before it. Change types oasdiff cannot see
 (documentation, release status, an unreferenced new schema) have `required: []` in the catalog.
+
+## Imported spec (Checkout.com)
+
+`apis/checkout` is the target of the Checkout.com migration experiment: a nopCommerce plugin written on
+Checkout.com's official `CheckoutSDK` 4.1.1 is moved to this SDK. It has only a base (`1.0.0`), because Checkout.com
+publishes only its latest spec, in place and unversioned, and the experiment needs only that one.
+`apis/checkout/import/import_checkout.py` writes `spec/openapi.yaml` from the committed snapshot of
+`https://api-reference.checkout.com/v1/swagger.json` taken on 2026-12-10 (pinned by sha256 in
+`import/snapshots.yaml`; Checkout.com's own .NET SDK was then 6.9.0).
+
+```sh
+uv run python apis/checkout/import/import_checkout.py            # normalize, write, verify
+uv run python apis/checkout/import/import_checkout.py --verify   # check the committed spec only
+```
+
+The published spec does not generate as it is: `apimatic api validate` reports blocking errors, and the generator
+fails with only "An unexpected error occurred". `import/normalize.py` fixes the spec's structure without removing an
+endpoint, a schema or a property:
+
+- `PaymentRequestSource` (the `source` of `POST /payments`, a `oneOf` of 38 payment sources) has a 39th discriminator
+  mapping entry, `swish`, whose schema is not a member. This crashes the generator; the entry is removed.
+- Accept header parameters are removed (13), discriminator mappings on plain objects become `oneOf`s of the mapped
+  schemas (38), tags that differ only in case are merged, an OAuth scope with a space gets an underscore, and the
+  clashing titles of top-level schemas are dropped (352).
+
+The SDK's namespace comes from the spec's title, `Checkout.com API Reference` (`CheckoutComApiReference`). Its base
+URL has Checkout.com's account subdomain as the `{prefix}` server variable.
 
 ## One-time setup
 

@@ -1,0 +1,9 @@
+# Checkout.com's published OpenAPI spec. Checkout.com publishes only its latest spec, in place, with no versions,
+# so the exact file used is committed here (snapshots/<file>, gzipped) and pinned by the sha256 of the uncompressed
+# file. `import_checkout.py` normalizes it into spec/openapi.yaml, the base (1.0.0). There are no further releases:
+# the bench builds this one version, the target of the migration experiment.
+#
+# checkout_sdk: the version of Checkout.com's own .NET SDK (CheckoutSDK, hand-written) current when the snapshot was
+# taken (for reference).
+source: https://api-reference.checkout.com/v1/swagger.json
+snapshot: {taken: "2026-12-10", file: checkout-v1-swagger-20261210.json.gz, sha256: d2ca3ccc2b014e3ba523de018f11a5f31dd61e7d39e97f65a34f694b132cd5ad, checkout_sdk: "6.9.0"}

@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../../schemas/api.schema.json
+name: checkout
+# Checkout.com's API from its latest published spec (2026-12-10), base only: the target of the Checkout.com
+# migration experiment (a nopCommerce plugin on Checkout.com's official CheckoutSDK 4.1.1, moved to this SDK).
+# spec/openapi.yaml is written by import/import_checkout.py from the snapshot listed in import/snapshots.yaml.
+#
+# profile_id stays null until the publishing profile exists (README, One-time setup): until then
+# the API is validated but never released.
+profile_id: null
+nuget_package_id: ApimaticBench.Checkout
+sdk_repo: mehnoorsiddiqui/bench-checkout-sdk-csharp
+plugin_repo: mehnoorsiddiqui/bench-checkout-context-plugin
+plugin_id: bench-checkout
+plugin_name: Bench Checkout
